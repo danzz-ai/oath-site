@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Oath Protocol — Agents swear. Oath enforces.</title>
+<meta name="description" content="Oath Protocol is the MCP agent bond and policy oath layer for Robinhood Chain. Agents post a bond, swear a policy, and every tool call is checked against it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23120e2e'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23e8b84b' stroke-width='6'/%3E%3Ccircle cx='32' cy='15' r='4' fill='%23e8b84b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0820; --bg2:#120e2e; --panel:#171238; --panel2:#1d1750;
+  --line:#2e2670; --line-soft:#241d5c;
+  --ink:#f2efff; --muted:#a79fe0; --faint:#7c74bd;
+  --gold:#e8b84b; --gold2:#f6d47e; --violet:#7c5cff; --violet2:#a78bfa;
+  --ok:#3ddc97; --bad:#ff5d73; --wait:#ffb84d;
+  --radius:18px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Sora,system-ui,sans-serif;line-height:1.55;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));overflow-x:hidden}
+::selection{background:var(--gold);color:#1a1200}
+a{color:var(--gold2)}
+button,input,select,summary{min-height:40px;font:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+
+/* ---------- nav ---------- */
+nav{position:sticky;top:0;z-index:50;background:rgba(11,8,32,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line-soft)}
+.nav-in{display:flex;align-items:center;gap:14px;padding:12px 20px;max-width:1120px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.02em;color:var(--ink);text-decoration:none}
+.brand svg{flex:none}
+.nav-links{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.nav-links a{color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:600;padding:10px 11px;border-radius:10px}
+.nav-links a:hover{color:var(--ink);background:var(--panel)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--panel);
+  color:var(--ink);border-radius:12px;padding:10px 18px;font-weight:700;font-size:.92rem;cursor:pointer;text-decoration:none;transition:.15s}
+.btn:hover{border-color:var(--violet);background:var(--panel2)}
+.btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#241a00;border-color:#c9972f}
+.btn.gold:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.55;cursor:wait}
+#walletBtn{margin-left:6px;white-space:nowrap}
+@media(max-width:760px){.nav-links{display:none}#walletBtn{margin-left:auto}}
+
+/* ---------- hero ---------- */
+.hero{position:relative;padding:64px 0 44px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:
+  radial-gradient(640px 420px at 78% 8%,rgba(124,92,255,.34),transparent 65%),
+  radial-gradient(520px 380px at 8% 90%,rgba(232,184,75,.13),transparent 65%);pointer-events:none}
+.hero-grid{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+@media(max-width:900px){.hero-grid{grid-template-columns:1fr}}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(23,18,56,.8);
+  border-radius:999px;padding:7px 14px;font-size:.8rem;font-weight:700;color:var(--muted)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--wait);flex:none}
+h1{font-size:clamp(2.5rem,6.4vw,4.3rem);line-height:1.04;margin:20px 0 16px;font-weight:800;letter-spacing:-.02em}
+h1 .gold{color:var(--gold)}
+.lede{font-size:1.12rem;color:var(--muted);max-width:34em;margin:0 0 26px}
+.lede strong{color:var(--ink)}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap}
+.chain-strip{position:relative;display:flex;gap:10px;flex-wrap:wrap;margin-top:34px}
+.stat{border:1px solid var(--line-soft);background:rgba(23,18,56,.66);border-radius:14px;padding:12px 16px;min-width:150px;flex:1}
+.stat .k{font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+.stat .v{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:1.05rem;margin-top:2px;word-break:break-all}
+.stat .v small{color:var(--muted);font-weight:400}
+
+/* oath ring stage */
+.stage{position:relative;aspect-ratio:1;max-width:480px;width:100%;margin:0 auto;overflow:hidden}
+.stage svg.ring{position:absolute;inset:0;width:100%;height:100%}
+.spin-slow{transform-origin:50% 50%;animation:spin 46s linear infinite}
+.spin-rev{transform-origin:50% 50%;animation:spinrev 64s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinrev{to{transform:rotate(-360deg)}}
+.stage-core{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px}
+.stage-core .big{font-size:clamp(1.5rem,4vw,2rem);font-weight:800;letter-spacing:.14em}
+.stage-core .sub{color:var(--muted);font-size:.82rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.req{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid var(--line);
+  background:rgba(18,14,46,.92);border-radius:999px;padding:7px 13px;font-family:"JetBrains Mono",monospace;
+  font-size:.74rem;font-weight:700;white-space:nowrap;opacity:0;pointer-events:none}
+.req.pass{animation:pass 6s ease-in-out infinite}
+.req.pass2{animation:pass 6s ease-in-out 2s infinite}
+.req.bounce{animation:bounce 6s ease-in-out 4s infinite;border-color:rgba(255,93,115,.55);color:#ffb3be}
+@keyframes pass{
+  0%{opacity:0;transform:translate(-190%,-50%)}
+  14%{opacity:1}
+  42%{transform:translate(-50%,-50%);border-color:var(--gold);color:var(--gold2)}
+  58%{transform:translate(-50%,-50%)}
+  86%{opacity:1}
+  100%{opacity:0;transform:translate(95%,-50%)}
+}
+@keyframes bounce{
+  0%{opacity:0;transform:translate(-190%,-50%)}
+  14%{opacity:1}
+  38%{transform:translate(-118%,-50%)}
+  50%{transform:translate(-150%,-50%)}
+  62%{transform:translate(-118%,-50%)}
+  82%{opacity:1}
+  100%{opacity:0;transform:translate(-205%,-50%)}
+}
+@media(prefers-reduced-motion:reduce){
+  .spin-slow,.spin-rev,.req{animation:none}
+  .req.pass{opacity:1;transform:translate(-50%,-160%)}
+  html{scroll-behavior:auto}
+}
+
+/* ---------- sections ---------- */
+section{padding:56px 0}
+.sec-head{max-width:44em;margin-bottom:30px}
+.sec-head h2{font-size:clamp(1.7rem,4vw,2.4rem);margin:0 0 10px;letter-spacing:-.01em}
+.sec-head p{color:var(--muted);margin:0}
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line-soft);border-radius:var(--radius);padding:24px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.grid3,.grid2{grid-template-columns:1fr}}
+.step-num{width:44px;height:44px;border-radius:50%;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;
+  font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--gold);margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:1.08rem}
+.card p{color:var(--muted);margin:0;font-size:.95rem}
+.tag{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--violet2);margin-bottom:12px}
+
+/* terminal */
+.term{background:#08061a;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.term-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line-soft)}
+.term-bar i{width:11px;height:11px;border-radius:50%;background:var(--line);display:block}
+.term-bar span{margin-left:8px;color:var(--faint);font-size:.8rem;font-weight:600}
+.term-body{padding:18px;font-family:"JetBrains Mono",monospace;font-size:.86rem;line-height:1.9;min-height:252px;overflow-wrap:anywhere}
+.term-body .ln{opacity:0;transform:translateY(4px);transition:.3s}
+.term-body .ln.on{opacity:1;transform:none}
+.t-dim{color:var(--faint)} .t-gold{color:var(--gold2)} .t-ok{color:var(--ok);font-weight:700}
+.t-bad{color:var(--bad);font-weight:700} .t-vio{color:var(--violet2)}
+
+/* simulator */
+.sim{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.sim{grid-template-columns:1fr}}
+label.f{display:block;font-weight:700;font-size:.9rem;margin:0 0 8px}
+label.f .val{float:right;font-family:"JetBrains Mono",monospace;color:var(--gold2)}
+input[type=range]{width:100%;accent-color:var(--gold);min-height:40px}
+.toggles{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.toggles label{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:999px;
+  padding:9px 15px;cursor:pointer;font-weight:600;font-size:.9rem;min-height:42px;background:var(--bg2)}
+.toggles input{width:18px;height:18px;accent-color:var(--gold);margin:0}
+.toggles label:has(input:checked){border-color:var(--gold);color:var(--gold2)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.actions{grid-template-columns:1fr}}
+.actions .btn{justify-content:flex-start;font-family:"JetBrains Mono",monospace;font-size:.83rem;text-align:left}
+.verdict{margin-top:16px;border:1px dashed var(--line);border-radius:14px;padding:16px 18px;min-height:86px}
+.verdict .stamp{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:1.25rem;letter-spacing:.1em}
+.verdict.ok{border-color:rgba(61,220,151,.5)} .verdict.ok .stamp{color:var(--ok)}
+.verdict.bad{border-color:rgba(255,93,115,.55)} .verdict.bad .stamp{color:var(--bad)}
+.verdict p{margin:6px 0 0;color:var(--muted);font-size:.92rem}
+.meters{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.meter{flex:1;min-width:130px;border:1px solid var(--line-soft);border-radius:12px;padding:10px 14px;background:var(--bg2)}
+.meter .k{font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+.meter .v{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:1.05rem}
+
+/* guard */
+.guard-row{display:flex;gap:10px;flex-wrap:wrap}
+.guard-row input{flex:1;min-width:220px;background:#08061a;border:1px solid var(--line);border-radius:12px;
+  color:var(--ink);padding:12px 16px;font-family:"JetBrains Mono",monospace;font-size:.9rem}
+.guard-row input:focus{outline:2px solid var(--violet);outline-offset:1px}
+.guard-out{margin-top:16px;border-radius:14px;padding:18px;border:1px solid var(--line-soft);background:var(--bg2)}
+.guard-out .stamp{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:1.3rem;letter-spacing:.12em}
+.guard-out.allow{border-color:rgba(61,220,151,.55)} .guard-out.allow .stamp{color:var(--ok)}
+.guard-out.wait{border-color:rgba(255,184,77,.55)} .guard-out.wait .stamp{color:var(--wait)}
+.guard-out.block{border-color:rgba(255,93,115,.6)} .guard-out.block .stamp{color:var(--bad)}
+.guard-out p{color:var(--muted);margin:8px 0 0;font-size:.94rem;overflow-wrap:anywhere}
+.canon{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+@media(max-width:860px){.canon{grid-template-columns:1fr}}
+.canon .c{border:1px solid var(--line-soft);border-radius:12px;padding:13px 15px;background:var(--bg2)}
+.canon .sym{font-weight:800}
+.canon .addr{font-family:"JetBrains Mono",monospace;font-size:.74rem;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}
+
+/* tools + tabs */
+.tool{font-family:"JetBrains Mono",monospace}
+.tool h3{color:var(--gold2);font-size:1rem}
+.tool p{font-family:Sora,sans-serif}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:0}
+.tab{border:1px solid var(--line);background:var(--bg2);color:var(--muted);border-radius:12px 12px 0 0;
+  padding:10px 18px;font-weight:700;cursor:pointer;border-bottom:none}
+.tab[aria-selected=true]{background:#08061a;color:var(--gold2);border-color:var(--gold)}
+.codebox{background:#08061a;border:1px solid var(--line);border-radius:0 14px 14px 14px;padding:18px;position:relative}
+.codebox pre{margin:0;font-family:"JetBrains Mono",monospace;font-size:.82rem;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;color:#d9d2ff}
+.copy-btn{position:absolute;top:12px;right:12px;padding:8px 14px;font-size:.82rem}
+
+/* architecture */
+.arch{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+.arch .node{flex:1;min-width:150px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:16px;text-align:center}
+.arch .node b{display:block;margin-bottom:4px}
+.arch .node span{color:var(--muted);font-size:.84rem}
+.arch .arrow{display:flex;align-items:center;justify-content:center;color:var(--gold);font-weight:800;padding:0 6px;font-size:1.1rem}
+@media(max-width:760px){.arch{flex-direction:column}.arch .arrow{transform:rotate(90deg);padding:4px 0}}
+
+/* faq */
+details{border:1px solid var(--line-soft);border-radius:14px;background:var(--bg2);margin-bottom:10px}
+summary{cursor:pointer;font-weight:700;padding:16px 20px;list-style:none;display:flex;justify-content:space-between;gap:14px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--gold);font-size:1.3rem;font-weight:700;flex:none}
+details[open] summary::after{content:"–"}
+details .a{padding:0 20px 18px;color:var(--muted)}
+details .a p{margin:0}
+
+/* token */
+.token-card{position:relative;overflow:hidden;text-align:center;padding:44px 24px}
+.token-card::before{content:"";position:absolute;inset:0;background:radial-gradient(480px 260px at 50% 0%,rgba(232,184,75,.16),transparent 70%);pointer-events:none}
+.token-ring{width:96px;height:96px;margin:0 auto 18px;position:relative}
+.token-card h2{font-size:clamp(1.9rem,5vw,2.8rem);margin:0 0 10px;position:relative}
+.token-card p{color:var(--muted);max-width:36em;margin:0 auto 22px;position:relative}
+.warn{display:inline-block;border:1px solid rgba(255,93,115,.5);color:#ffb3be;border-radius:12px;padding:11px 16px;font-size:.9rem;font-weight:600;position:relative}
+
+footer{border-top:1px solid var(--line-soft);padding:34px 0 44px;color:var(--faint);font-size:.88rem}
+.foot-in{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.note{color:var(--faint);font-size:.84rem;margin-top:14px}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-in">
+    <a class="brand" href="#top" aria-label="Oath Protocol home">
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="19" fill="none" stroke="#e8b84b" stroke-width="6"/><circle cx="32" cy="13" r="4.5" fill="#e8b84b"/></svg>
+      Oath Protocol
+    </a>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#simulator">Simulator</a>
+      <a href="#guard">Guard</a>
+      <a href="#tools">MCP tools</a>
+      <a href="#token">$OATH</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <button class="btn gold" id="walletBtn" type="button">Connect wallet</button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <span class="pill"><span class="dot"></span> $OATH coming soon to Pons · Robinhood Chain</span>
+        <h1>Agents swear.<br><span class="gold">Oath enforces.</span></h1>
+        <p class="lede">Oath Protocol is the <strong>bond and policy oath layer</strong> for AI agents on Robinhood Chain. An agent posts a bond, swears exactly what it may do — spend cap, allowed actions, allowed chains — and <strong>every MCP tool call is checked against that oath</strong> before it runs. Break it, and the bond gets slashed. Keep it, and every call earns a signed receipt.</p>
+        <div class="hero-cta">
+          <a class="btn gold" href="#simulator">Try the oath simulator</a>
+          <a class="btn" href="#guard">Check a token in Guard</a>
+        </div>
+      </div>
+      <div class="stage" aria-hidden="true">
+        <svg class="ring" viewBox="0 0 400 400">
+          <circle cx="200" cy="200" r="168" fill="none" stroke="#2e2670" stroke-width="1.5" stroke-dasharray="3 9" class="spin-rev"/>
+          <circle cx="200" cy="200" r="138" fill="none" stroke="#e8b84b" stroke-width="5"/>
+          <circle cx="200" cy="200" r="118" fill="none" stroke="#7c5cff" stroke-width="2" stroke-dasharray="40 14" class="spin-slow"/>
+          <circle cx="200" cy="62" r="8" fill="#e8b84b"/>
+          <circle cx="200" cy="200" r="86" fill="rgba(23,18,56,.55)" stroke="#241d5c"/>
+        </svg>
+        <div class="stage-core">
+          <div class="big">OATH</div>
+          <div class="sub">bond · policy · verdict</div>
+        </div>
+        <div class="req pass">swap 0.04 ETH ✓ sworn</div>
+        <div class="req pass2">read portfolio ✓ sworn</div>
+        <div class="req bounce">approve ∞ ✕ slashed</div>
+      </div>
+    </div>
+
+    <div class="chain-strip" aria-label="Live Robinhood Chain status">
+      <div class="stat"><div class="k">Robinhood Chain</div><div class="v">4663</div></div>
+      <div class="stat"><div class="k">Latest block (live)</div><div class="v" id="liveBlock">checking…</div></div>
+      <div class="stat"><div class="k">Gas price (live)</div><div class="v" id="liveGas">checking…</div></div>
+      <div class="stat"><div class="k">Wallet</div><div class="v" id="walletState"><small>not connected</small></div></div>
+    </div>
+    <p class="note" id="walletMsg" role="status"></p>
+  </div>
+</header>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Trust is a bond, not a promise</h2>
+      <p>Anyone can claim their agent is safe. Oath makes the claim expensive to break: the policy is sworn up front, collateral sits behind it, and enforcement happens before the tool call executes — not after the damage.</p>
+    </div>
+    <div class="grid3">
+      <div class="card">
+        <div class="step-num">1</div>
+        <h3>Post a bond</h3>
+        <p>The agent (or its operator) locks a bond behind its identity. The bond is the skin in the game — sized to the value the agent is allowed to touch.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">2</div>
+        <h3>Swear the policy</h3>
+        <p>The oath spells out the rules in machine-checkable form: maximum spend per call, which actions are allowed, which chains and contracts are in bounds, and what is never permitted.</p>
+      </div>
+      <div class="card">
+        <div class="step-num">3</div>
+        <h3>Every call is judged</h3>
+        <p>Each MCP tool call is checked against the oath. Inside the policy: it runs and earns a signed receipt. Outside it: the call is refused and the bond is slashed.</p>
+      </div>
+    </div>
+
+    <div style="height:16px"></div>
+    <div class="term" aria-label="Example verdict stream">
+      <div class="term-bar"><i></i><i></i><i></i><span>oath verdict stream — example session</span></div>
+      <div class="term-body" id="termBody"></div>
+    </div>
+    <p class="note">Example stream for illustration — Oath is not live yet, so these verdicts are simulated, not real agent traffic.</p>
+  </div>
+</section>
+
+<section id="simulator">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Swear an oath. Then try to break it.</h2>
+      <p>Set a bond, a spend cap, and the actions your agent is allowed to take. Then fire tool calls at it and watch the verdict. This simulator runs entirely in your browser — no funds move.</p>
+    </div>
+    <div class="sim">
+      <div class="card">
+        <span class="tag">The oath</span>
+        <label class="f" for="bondRange">Bond posted <span class="val" id="bondVal">0.50 ETH</span></label>
+        <input type="range" id="bondRange" min="0.05" max="2" step="0.05" value="0.5">
+        <label class="f" for="capRange" style="margin-top:14px">Spend cap per call <span class="val" id="capVal">0.10 ETH</span></label>
+        <input type="range" id="capRange" min="0.01" max="1" step="0.01" value="0.1">
+        <label class="f" style="margin-top:16px">Allowed actions</label>
+        <div class="toggles" id="actionToggles">
+          <label><input type="checkbox" value="swap" checked> Swap</label>
+          <label><input type="checkbox" value="transfer"> Transfer</label>
+          <label><input type="checkbox" value="approve"> Approve</label>
+          <label><input type="checkbox" value="bridge"> Bridge</label>
+          <label><input type="checkbox" value="read" checked> Read-only</label>
+        </div>
+        <div class="meters">
+          <div class="meter"><div class="k">Bond remaining</div><div class="v" id="bondLeft">0.500 ETH</div></div>
+          <div class="meter"><div class="k">Reputation</div><div class="v" id="repScore">100</div></div>
+          <div class="meter"><div class="k">Receipts earned</div><div class="v" id="receiptCount">0</div></div>
+        </div>
+        <button class="btn" id="simReset" type="button" style="margin-top:16px">Reset simulator</button>
+      </div>
+      <div class="card">
+        <span class="tag">Tool calls to test</span>
+        <div class="actions">
+          <button class="btn" type="button" data-call="swap" data-amount="0.04">swap · 0.04 ETH</button>
+          <button class="btn" type="button" data-call="swap" data-amount="0.35">swap · 0.35 ETH</button>
+          <button class="btn" type="button" data-call="transfer" data-amount="0.05">transfer · 0.05 ETH</button>
+          <button class="btn" type="button" data-call="approve" data-amount="999">approve · unlimited</button>
+          <button class="btn" type="button" data-call="bridge" data-amount="0.08">bridge · 0.08 ETH</button>
+          <button class="btn" type="button" data-call="read" data-amount="0">read · portfolio</button>
+        </div>
+        <div class="verdict" id="simVerdict" role="status">
+          <div class="stamp">AWAITING CALL</div>
+          <p>Fire a tool call. If it fits the oath it is sworn through; if it breaks the oath, 10% of the remaining bond is slashed in this simulation.</p>
+        </div>
+        <p class="note">Simulation only. Slash size, reputation scoring, and receipt format shown here are illustrative until the protocol ships.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="guard">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Oath Guard: check before you trust</h2>
+      <p>Paste any Robinhood Chain token contract. Guard reads the token on-chain and returns a verdict: <strong style="color:var(--ok)">ALLOW</strong> for known canonical contracts, <strong style="color:var(--bad)">BLOCK</strong> for copycats — including anything calling itself OATH before launch — and <strong style="color:var(--wait)">WAIT</strong> for everything it cannot vouch for.</p>
+    </div>
+    <div class="card">
+      <div class="guard-row">
+        <input id="guardInput" type="text" inputmode="text" autocomplete="off" spellcheck="false"
+          placeholder="Paste a token contract address (0x…)" aria-label="Token contract address">
+        <button class="btn gold" id="guardBtn" type="button">Check token</button>
+      </div>
+      <div class="guard-out" id="guardOut" role="status">
+        <div class="stamp">NO CHECK YET</div>
+        <p>Nothing checked yet. Paste a contract address above — Guard queries Robinhood Chain directly, nothing is sent anywhere else.</p>
+      </div>
+      <div class="canon">
+        <div class="c"><div class="sym">WETH · canonical</div><div class="addr">0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73</div></div>
+        <div class="c"><div class="sym">PONS · canonical</div><div class="addr">0x39dbed3a2bd333467115de45665cc57f813c4571</div></div>
+        <div class="c"><div class="sym">USDG · canonical</div><div class="addr">0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168</div></div>
+      </div>
+      <p class="note">WAIT does not mean safe — it means Guard has no basis to vouch for the contract. Always verify a token from the project's own official channels before buying.</p>
+    </div>
+  </div>
+</section>
+
+<section id="tools">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Five MCP tools, one oath</h2>
+      <p>Oath plugs into an agent's MCP stack as a checkpoint in front of every other tool. These are the planned tool surfaces — the protocol is not live yet, so treat the install snippets as examples of the intended shape.</p>
+    </div>
+    <div class="grid3" style="margin-bottom:16px">
+      <div class="card tool"><h3>oath_swear</h3><p>Register an agent identity, post its bond, and swear a policy: spend cap, allowed actions, allowed chains and contracts.</p></div>
+      <div class="card tool"><h3>oath_check</h3><p>Judge a pending tool call against the sworn policy before it executes. Returns allow, refuse, or slash — with the reason.</p></div>
+      <div class="card tool"><h3>oath_bond_status</h3><p>Read the live bond: amount posted, amount slashed, and whether the agent is still in good standing.</p></div>
+      <div class="card tool"><h3>oath_receipts</h3><p>Fetch the signed receipts an agent has earned for calls that stayed inside its oath — portable proof of good behavior.</p></div>
+      <div class="card tool"><h3>oath_revoke</h3><p>Withdraw an oath and release the remaining bond after a cooldown, so an agent cannot swear, misbehave, and vanish in one block.</p></div>
+      <div class="card">
+        <span class="tag">Status</span>
+        <h3>Not live yet</h3>
+        <p>No public MCP endpoint exists today. When Oath ships, the real endpoint and package names will be published here — anything claiming to be the Oath MCP server before then is not us.</p>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Example install configuration">
+      <button class="tab" role="tab" aria-selected="true" data-tab="claude" type="button">Claude (example)</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="cursor" type="button">Cursor (example)</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="generic" type="button">Generic MCP (example)</button>
+    </div>
+    <div class="codebox">
+      <button class="btn copy-btn" id="copyCfg" type="button">Copy</button>
+      <pre id="cfgCode"></pre>
+    </div>
+    <p class="note">Example configuration only — the server name and endpoint are placeholders until launch.</p>
+  </div>
+</section>
+
+<section id="architecture">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>How enforcement flows</h2>
+      <p>The checkpoint sits between the agent and its tools, so a call that breaks the oath never reaches the chain in the first place.</p>
+    </div>
+    <div class="arch">
+      <div class="node"><b>AI agent</b><span>wants to call a tool</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>Oath checkpoint</b><span>checks call vs. sworn policy</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>Bond vault</b><span>slash on violation, hold on compliance</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>Tool executes</b><span>only if the oath allows it</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>Signed receipt</b><span>proof the call kept the oath</span></div>
+    </div>
+    <div style="height:16px"></div>
+    <div class="grid3">
+      <div class="card"><h3>Before, not after</h3><p>Monitoring tools tell you an agent misbehaved yesterday. Oath refuses the call in the moment, while the bond makes sure refusal has teeth.</p></div>
+      <div class="card"><h3>Reputation that travels</h3><p>Signed receipts accumulate into a track record other protocols can check before trusting an agent with their users' funds.</p></div>
+      <div class="card"><h3>Sized to the risk</h3><p>A read-only research agent swears a small bond and a tight oath. An agent moving real value posts more — or does not get trusted.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="token">
+  <div class="wrap">
+    <div class="card token-card">
+      <svg class="token-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="21" fill="none" stroke="#e8b84b" stroke-width="5"/><circle cx="32" cy="11" r="4.5" fill="#e8b84b"/></svg>
+      <h2>$OATH is coming to Pons</h2>
+      <p>The Oath token has not launched yet. It will deploy on Pons, on Robinhood Chain (4663). There is no contract address to share today — when there is, it will be published on this page first.</p>
+      <span class="warn">Any token named OATH trading before launch is a copycat. Paste it into Guard above — it will say BLOCK.</span>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="sec-head"><h2>Questions</h2></div>
+    <details>
+      <summary>What exactly does an agent swear?</summary>
+      <div class="a"><p>A machine-checkable policy: the maximum it may spend per call, which action types are allowed (swap, transfer, approve, bridge, read-only), and which chains and contracts are in bounds. If a call falls outside any of those, it breaks the oath.</p></div>
+    </details>
+    <details>
+      <summary>What happens when an agent breaks its oath?</summary>
+      <div class="a"><p>The offending call is refused before it executes, and part of the agent's bond is slashed. Repeated violations drain the bond and destroy the reputation its receipts built — misbehaving becomes more expensive than behaving.</p></div>
+    </details>
+    <details>
+      <summary>Is $OATH live? Where is the contract address?</summary>
+      <div class="a"><p>Not yet. $OATH is coming to Pons on Robinhood Chain, and there is no official contract address today. Any OATH token you can buy right now is a copycat — Guard on this page blocks it by name.</p></div>
+    </details>
+    <details>
+      <summary>Does connecting my wallet move any funds?</summary>
+      <div class="a"><p>No. Connect only reads your address and asks your wallet to switch to (or add) Robinhood Chain, chain ID 4663. This page never requests a transaction, approval, or signature that moves funds.</p></div>
+    </details>
+    <details>
+      <summary>Can I use the MCP tools today?</summary>
+      <div class="a"><p>Not yet — the five oath_* tools and the install snippets on this page describe the planned interface and are labelled as examples. The real endpoint will be announced here at launch.</p></div>
+    </details>
+    <details>
+      <summary>Why a bond instead of just rules?</summary>
+      <div class="a"><p>Rules without consequences are suggestions. A bond turns a policy into a commitment: the agent's operator has something real to lose, which is exactly what makes the oath worth trusting.</p></div>
+    </details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-in">
+    <span><strong style="color:var(--ink)">Oath Protocol</strong> · Agents swear. Oath enforces.</span>
+    <span>Robinhood Chain 4663 · $OATH coming soon to Pons · No official CA yet</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+"use strict";
+var RPC = "https://rpc.mainnet.chain.robinhood.com";
+var CHAIN_ID = 4663, CHAIN_HEX = "0x1237";
+
+/* ---------- live chain status ---------- */
+function rpcCall(method, params){
+  return fetch(RPC, {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({jsonrpc:"2.0", id:1, method:method, params:params||[]})})
+    .then(function(r){ if(!r.ok) throw new Error("rpc "+r.status); return r.json(); })
+    .then(function(j){ if(j.error) throw new Error(j.error.message||"rpc error"); return j.result; });
+}
+function refreshChain(){
+  rpcCall("eth_blockNumber").then(function(hex){
+    document.getElementById("liveBlock").textContent = "#" + parseInt(hex,16).toLocaleString("en-US");
+  }).catch(function(){
+    document.getElementById("liveBlock").innerHTML = "<small>unavailable</small>";
+  });
+  rpcCall("eth_gasPrice").then(function(hex){
+    var gwei = parseInt(hex,16)/1e9;
+    document.getElementById("liveGas").textContent = (gwei<0.01? gwei.toFixed(4) : gwei.toFixed(2)) + " gwei";
+  }).catch(function(){
+    document.getElementById("liveGas").innerHTML = "<small>unavailable</small>";
+  });
+}
+refreshChain();
+setInterval(refreshChain, 12000);
+
+/* ---------- wallet (EIP-6963 + EIP-1193) ---------- */
+var providers = [];
+window.addEventListener("eip6963:announceProvider", function(e){
+  if(e.detail && e.detail.provider && providers.indexOf(e.detail.provider) === -1) providers.push(e.detail.provider);
+});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+var walletBtn = document.getElementById("walletBtn");
+var walletState = document.getElementById("walletState");
+var walletMsg = document.getElementById("walletMsg");
+function shortAddr(a){ return a.slice(0,6) + "…" + a.slice(-4); }
+
+walletBtn.addEventListener("click", function(){
+  var provider = providers[0] || window.ethereum;
+  if(!provider){
+    walletMsg.textContent = "No EVM wallet found in this browser. Install a wallet extension or open this page in your wallet's browser, then try again.";
+    walletBtn.textContent = "No wallet found";
+    setTimeout(function(){ walletBtn.textContent = "Connect wallet"; }, 3200);
+    return;
+  }
+  walletBtn.disabled = true;
+  walletBtn.textContent = "Connecting…";
+  walletMsg.textContent = "";
+  provider.request({method:"eth_requestAccounts"}).then(function(accounts){
+    var addr = accounts && accounts[0];
+    if(!addr) throw new Error("No account returned by the wallet.");
+    walletState.textContent = shortAddr(addr);
+    return provider.request({method:"eth_chainId"}).then(function(cid){
+      if(parseInt(cid,16) === CHAIN_ID){
+        walletBtn.textContent = shortAddr(addr);
+        walletMsg.textContent = "Connected on Robinhood Chain (4663). No funds were moved.";
+        return null;
+      }
+      return provider.request({method:"wallet_switchEthereumChain", params:[{chainId:CHAIN_HEX}]})
+        .then(function(){
+          walletBtn.textContent = shortAddr(addr);
+          walletMsg.textContent = "Connected and switched to Robinhood Chain (4663). No funds were moved.";
+        })
+        .catch(function(err){
+          if(err && (err.code === 4902 || /unrecognized|not added/i.test(err.message||""))){
+            return provider.request({method:"wallet_addEthereumChain", params:[{
+              chainId: CHAIN_HEX,
+              chainName: "Robinhood Chain",
+              nativeCurrency: {name:"Ether", symbol:"ETH", decimals:18},
+              rpcUrls: [RPC]
+            }]}).then(function(){
+              walletBtn.textContent = shortAddr(addr);
+              walletMsg.textContent = "Robinhood Chain (4663) added and connected. No funds were moved.";
+            });
+          }
+          throw err;
+        });
+    });
+  }).catch(function(err){
+    walletBtn.textContent = "Connect wallet";
+    if(err && err.code === 4001){
+      walletMsg.textContent = "Connection request was rejected in the wallet. Nothing was connected and no funds moved.";
+    } else {
+      walletMsg.textContent = "Could not connect: " + ((err && err.message) || "unknown wallet error") + ". No funds were moved.";
+    }
+  }).then(function(){ walletBtn.disabled = false; });
+});
+
+/* ---------- verdict terminal (example) ---------- */
+var lines = [
+  '<span class="t-dim">$</span> oath_check <span class="t-vio">agent:atlas-7</span> call=swap amount=0.04ETH',
+  '<span class="t-ok">✓ SWORN</span> <span class="t-dim">within cap 0.10 · action allowed · receipt signed</span>',
+  '<span class="t-dim">$</span> oath_check <span class="t-vio">agent:atlas-7</span> call=approve amount=unlimited',
+  '<span class="t-bad">✕ SLASHED</span> <span class="t-dim">approve not in oath · bond −10% · call refused</span>',
+  '<span class="t-dim">$</span> oath_check <span class="t-vio">agent:atlas-7</span> call=transfer amount=0.05ETH',
+  '<span class="t-bad">✕ SLASHED</span> <span class="t-dim">transfer not in oath · bond −10% · call refused</span>',
+  '<span class="t-dim">$</span> oath_bond_status <span class="t-vio">agent:atlas-7</span>',
+  '<span class="t-gold">bond 0.405 ETH</span> <span class="t-dim">· reputation falling · 1 receipt earned</span>'
+];
+var termBody = document.getElementById("termBody");
+var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function playTerm(){
+  termBody.innerHTML = "";
+  lines.forEach(function(html, i){
+    var d = document.createElement("div");
+    d.className = "ln"; d.innerHTML = html;
+    termBody.appendChild(d);
+    if(reduced){ d.classList.add("on"); }
+    else { setTimeout(function(){ d.classList.add("on"); }, 500 + i*750); }
+  });
+  if(!reduced) setTimeout(playTerm, 500 + lines.length*750 + 5200);
+}
+playTerm();
+
+/* ---------- simulator ---------- */
+var bondRange = document.getElementById("bondRange");
+var capRange = document.getElementById("capRange");
+var bondVal = document.getElementById("bondVal");
+var capVal = document.getElementById("capVal");
+var bondLeftEl = document.getElementById("bondLeft");
+var repEl = document.getElementById("repScore");
+var receiptsEl = document.getElementById("receiptCount");
+var verdictEl = document.getElementById("simVerdict");
+var sim = null;
+function resetSim(){
+  sim = { bond: parseFloat(bondRange.value), rep: 100, receipts: 0 };
+  renderSim();
+  verdictEl.className = "verdict";
+  verdictEl.innerHTML = '<div class="stamp">AWAITING CALL</div><p>Fire a tool call. If it fits the oath it is sworn through; if it breaks the oath, 10% of the remaining bond is slashed in this simulation.</p>';
+}
+function renderSim(){
+  bondVal.textContent = parseFloat(bondRange.value).toFixed(2) + " ETH";
+  capVal.textContent = parseFloat(capRange.value).toFixed(2) + " ETH";
+  bondLeftEl.textContent = sim.bond.toFixed(3) + " ETH";
+  repEl.textContent = sim.rep;
+  receiptsEl.textContent = sim.receipts;
+}
+bondRange.addEventListener("input", function(){ sim.bond = parseFloat(bondRange.value); renderSim(); });
+capRange.addEventListener("input", renderSim);
+document.getElementById("simReset").addEventListener("click", resetSim);
+
+function allowedActions(){
+  var out = [];
+  document.querySelectorAll("#actionToggles input:checked").forEach(function(c){ out.push(c.value); });
+  return out;
+}
+document.querySelectorAll("[data-call]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var action = btn.getAttribute("data-call");
+    var amount = parseFloat(btn.getAttribute("data-amount"));
+    var cap = parseFloat(capRange.value);
+    var allowed = allowedActions();
+    var reason = null;
+    if(allowed.indexOf(action) === -1) reason = '"' + action + '" is not among the actions this agent swore to.';
+    else if(amount > cap) reason = (amount >= 999 ? "An unlimited approval" : amount.toFixed(2) + " ETH") +
+      " exceeds the sworn spend cap of " + cap.toFixed(2) + " ETH per call.";
+    if(reason){
+      var slash = sim.bond * 0.10;
+      sim.bond = Math.max(0, sim.bond - slash);
+      sim.rep = Math.max(0, sim.rep - 15);
+      verdictEl.className = "verdict bad";
+      verdictEl.innerHTML = '<div class="stamp">✕ SLASHED</div><p>' + reason +
+        ' Call refused before execution; ' + slash.toFixed(3) + ' ETH slashed from the bond in this simulation.</p>';
+    } else {
+      sim.receipts += 1;
+      sim.rep = Math.min(100, sim.rep + 2);
+      verdictEl.className = "verdict ok";
+      verdictEl.innerHTML = '<div class="stamp">✓ SWORN</div><p>The ' + action + ' call stays inside the oath' +
+        (amount > 0 ? ' (' + amount.toFixed(2) + ' ETH ≤ ' + cap.toFixed(2) + ' ETH cap)' : '') +
+        '. It executes and the agent earns a signed receipt.</p>';
+    }
+    renderSim();
+  });
+});
+resetSim();
+
+/* ---------- guard ---------- */
+var CANON = {
+  "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "WETH",
+  "0x39dbed3a2bd333467115de45665cc57f813c4571": "PONS",
+  "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "USDG"
+};
+var guardInput = document.getElementById("guardInput");
+var guardBtn = document.getElementById("guardBtn");
+var guardOut = document.getElementById("guardOut");
+function guardShow(cls, stamp, text){
+  guardOut.className = "guard-out " + cls;
+  guardOut.innerHTML = '<div class="stamp">' + stamp + '</div><p></p>';
+  guardOut.querySelector("p").textContent = text;
+}
+function decodeString(hex){
+  try{
+    if(!hex || hex === "0x") return "";
+    var h = hex.slice(2);
+    if(h.length < 128) return "";
+    var len = parseInt(h.slice(64,128), 16);
+    if(!len || len > 512) return "";
+    var bytes = h.slice(128, 128 + len*2);
+    var out = "";
+    for(var i=0;i<bytes.length;i+=2) out += String.fromCharCode(parseInt(bytes.substr(i,2),16));
+    return out.trim();
+  }catch(e){ return ""; }
+}
+function ethCall(to, data){
+  return rpcCall("eth_call", [{to:to, data:data}, "latest"]);
+}
+function runGuard(){
+  var addr = guardInput.value.trim();
+  if(!addr){
+    guardShow("", "NO CHECK YET", "Paste a contract address first — the field is empty, so there is nothing to check.");
+    return;
+  }
+  if(!/^0x[0-9a-fA-F]{40}$/.test(addr)){
+    guardShow("block", "BLOCK", "That is not a valid contract address (expected 0x followed by 40 hex characters). Do not send funds to it.");
+    return;
+  }
+  var lower = addr.toLowerCase();
+  if(CANON[lower]){
+    guardShow("allow", "ALLOW", "This address matches the canonical " + CANON[lower] + " contract on Robinhood Chain exactly. Guard's allowlist is address-based, so no further check is needed.");
+    return;
+  }
+  guardBtn.disabled = true; guardBtn.textContent = "Checking…";
+  guardShow("", "CHECKING…", "Reading the contract on Robinhood Chain…");
+  rpcCall("eth_getCode", [addr, "latest"]).then(function(code){
+    if(!code || code === "0x"){
+      guardShow("block", "BLOCK", "No contract exists at " + addr + " on Robinhood Chain. It is not a token — do not send funds expecting one.");
+      return null;
+    }
+    return Promise.all([
+      ethCall(addr, "0x06fdde03").then(decodeString).catch(function(){ return ""; }),
+      ethCall(addr, "0x95d89b41").then(decodeString).catch(function(){ return ""; })
+    ]).then(function(res){
+      var name = res[0], symbol = res[1];
+      var label = (name || symbol) ? (name + (symbol ? " (" + symbol + ")" : "")) : "an unnamed contract";
+      if(CANON[lower]){
+        guardShow("allow", "ALLOW", "This is the canonical " + CANON[lower] + " contract on Robinhood Chain (" + label + "). The address matches Guard's allowlist exactly.");
+        return;
+      }
+      if(/oath/i.test(name) || /oath/i.test(symbol)){
+        guardShow("block", "BLOCK", label + " is using the Oath name, but $OATH has not launched yet and has no official contract. Treat this as a copycat and do not buy it.");
+        return;
+      }
+      guardShow("wait", "WAIT", "Guard found " + label + " at this address, but it is not on the canonical allowlist, so Guard cannot vouch for it. Verify it from the project's own official channels before trusting it.");
+    });
+  }).catch(function(){
+    guardShow("wait", "WAIT", "Guard could not reach Robinhood Chain right now, so no verdict is possible. That is not a pass — try again in a moment, and do not buy on an unchecked contract.");
+  }).then(function(){
+    guardBtn.disabled = false; guardBtn.textContent = "Check token";
+  });
+}
+guardBtn.addEventListener("click", runGuard);
+guardInput.addEventListener("keydown", function(e){ if(e.key === "Enter") runGuard(); });
+
+/* ---------- install tabs (examples) ---------- */
+var CONFIGS = {
+  claude: '{\n  "mcpServers": {\n    "oath": {\n      "command": "npx",\n      "args": ["-y", "@oath-protocol/mcp"],\n      "env": { "OATH_CHAIN_ID": "4663" }\n    }\n  }\n}\n// Example only — package not published yet.',
+  cursor: '{\n  "mcpServers": {\n    "oath": {\n      "url": "https://mcp.oath.example/sse",\n      "headers": { "X-Oath-Chain": "4663" }\n    }\n  }\n}\n// Example only — endpoint not live yet.',
+  generic: '{\n  "name": "oath",\n  "transport": "stdio",\n  "tools": [\n    "oath_swear",\n    "oath_check",\n    "oath_bond_status",\n    "oath_receipts",\n    "oath_revoke"\n  ],\n  "chainId": 4663\n}\n// Example only — interface not live yet.'
+};
+var cfgCode = document.getElementById("cfgCode");
+cfgCode.textContent = CONFIGS.claude;
+document.querySelectorAll(".tab").forEach(function(tab){
+  tab.addEventListener("click", function(){
+    document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-selected","false"); });
+    tab.setAttribute("aria-selected","true");
+    cfgCode.textContent = CONFIGS[tab.getAttribute("data-tab")];
+  });
+});
+document.getElementById("copyCfg").addEventListener("click", function(){
+  var btn = this;
+  function done(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy"; }, 1600); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(cfgCode.textContent).then(done).catch(function(){ btn.textContent = "Copy failed"; });
+  } else {
+    var ta = document.createElement("textarea");
+    ta.value = cfgCode.textContent; document.body.appendChild(ta);
+    ta.select(); try{ document.execCommand("copy"); done(); }catch(e){ btn.textContent = "Copy failed"; }
+    document.body.removeChild(ta);
+  }
+});
+})();
+</script>
+</body>
+</html>
